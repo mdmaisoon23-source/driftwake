@@ -197,13 +197,14 @@ function rightOf(i){var t=TAN[i]; return {x:-t.z,z:t.x};}
 function edgeRibbon(offA,offB,y0,y1,cA,cB,step){
   var pos=[],col=[],idx=[],v=0;
   var ca=new T.Color(cA), cb=new T.Color(cB);
-  for(var i=0;i<N;i++){
-    var p=P[i], r=rightOf(i);
+  for(var i=0;i<=N;i++){
+    var ii=i%N;
+    var p=P[ii], r=rightOf(ii);
     pos.push(p.x+r.x*offA,y0,p.z+r.z*offA);
     pos.push(p.x+r.x*offB,y1,p.z+r.z*offB);
-    var col1 = (Math.floor(i/step)%2===0)?ca:cb;
+    var col1 = (Math.floor(ii/step)%2===0)?ca:cb;
     col.push(col1.r,col1.g,col1.b, col1.r,col1.g,col1.b);
-    if(i<N-1){idx.push(v,v+2,v+1, v+1,v+2,v+3);}
+    idx.push(v,v+2,v+1, v+1,v+2,v+3);
     v+=2;
   }
   var g=new T.BufferGeometry();
@@ -502,10 +503,11 @@ function physics(dt){
     var vx=f.x*car.vLong+r.x*car.vLat, vz=f.z*car.vLong+r.z*car.vLat;
     var vOut=vx*rr.x*sg+vz*rr.z*sg;
     if(vOut>0){
-      vx-=rr.x*sg*vOut*1.4; vz-=rr.z*sg*vOut*1.4;
-      car.vLong=(vx*f.x+vz*f.z)*0.94;
-      car.vLat=vx*r.x+vz*r.z;
-      st.shake=Math.min(1,st.shake+vOut*0.05);
+      vx-=rr.x*sg*vOut; vz-=rr.z*sg*vOut;
+      var hitHard=vOut>3?0.84:1.0;
+      car.vLong=(vx*f.x+vz*f.z)*hitHard*(1-0.5*dt);
+      car.vLat=(vx*r.x+vz*r.z)*0.9;
+      st.shake=Math.min(1,st.shake+vOut*0.045);
       for(var i=0;i<6;i++){
         PTS.spawn(car.x+rr.x*sg*1.0,0.5+Math.random()*0.6,car.z+rr.z*sg*1.0,
           (Math.random()-0.5)*6-vx*0.15,Math.random()*4,(Math.random()-0.5)*6-vz*0.15,
@@ -599,6 +601,9 @@ function syncCar(dt){
 function drawFx(){
   var w=window.innerWidth, h=window.innerHeight;
   fx.clearRect(0,0,w,h);
+  var vg=fx.createRadialGradient(w*0.5,h*0.5,Math.min(w,h)*0.28,w*0.5,h*0.5,Math.max(w,h)*0.78);
+  vg.addColorStop(0,'rgba(0,0,0,0)'); vg.addColorStop(1,'rgba(0,0,0,0.42)');
+  fx.fillStyle=vg; fx.fillRect(0,0,w,h);
   var sp=clamp(car.vLong/MAXV,0,1);
   var boost=input.nitro&&car.nitro>0.5&&car.vLong>2;
   var a=Math.max(0,(sp-0.5)/0.5)*0.55+(boost?0.3:0);
@@ -761,12 +766,12 @@ document.addEventListener('visibilitychange',function(){
 var last=performance.now(), accum=0;
 function frame(now){
   requestAnimationFrame(frame);
-  var dt=Math.min(0.06,(now-last)/1000); last=now;
+  var dt=Math.min(0.08,(now-last)/1000); last=now;
   if(st.running&&!document.hidden){
     accum+=dt;
     var steps=0;
-    while(accum>=1/60&&steps<4){ physics(1/60); accum-=1/60; steps++; }
-    if(steps===4) accum=0;
+    while(accum>=1/60&&steps<8){ physics(1/60); accum-=1/60; steps++; }
+    if(steps===8) accum=0;
   }
   syncCar(dt);
   PTS.update(dt);
