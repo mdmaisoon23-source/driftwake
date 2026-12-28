@@ -453,16 +453,15 @@ function physics(dt){
   var boosting=!!(input.nitro && car.nitro>0.5 && car.vLong>2);
   if(boosting) car.nitro=Math.max(0,car.nitro-36*dt);
 
-  var maxV=MAXV*(boosting?1.22:1)*(car.offTrack?0.55:1);
+  var maxV=MAXV*(boosting?1.22:1);
   var accel=ACCEL*(1-clamp(car.vLong/maxV,0,1));
   if(accel<0) accel=0;
   var force=accel*(car.drift?0.62:1)+(boosting?18:0);
-  if(car.offTrack) force*=0.5;
   car.vLong+=force*dt;
-  car.vLong-=car.vLong*(0.24+(car.offTrack?1.6:0)+(car.drift?0.34:0))*dt;
+  car.vLong-=car.vLong*(0.24+(car.offTrack?0.45:0)+(car.drift?0.34:0))*dt;
   if(car.vLong>maxV) car.vLong=damp(car.vLong,maxV,4,dt);
 
-  var grip=car.drift?2.4:(car.offTrack?7:11.5);
+  var grip=car.drift?2.4:(car.offTrack?9.5:11.5);
   car.vLat*=Math.exp(-grip*dt);
 
   var sr=2.4*car.steer*(0.34+0.66*clamp(speedAbs/20,0,1))*(1-0.36*speedNorm);
@@ -493,7 +492,7 @@ function physics(dt){
   var rr=rightOf(car.idx), pp=P[car.idx];
   car.off=(car.x-pp.x)*rr.x+(car.z-pp.z)*rr.z;
   var ad=Math.abs(car.off);
-  car.offTrack=ad>HALF+1.0;
+  car.offTrack=ad>HALF-0.1;
 
   /* barrier */
   if(ad>WALLD-1.0){
