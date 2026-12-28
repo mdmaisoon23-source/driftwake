@@ -138,7 +138,7 @@ var sky=new T.Mesh(skyGeo,skyMat); sky.frustumCulled=false; scene.add(sky);
 
 /* ---------------- lights ---------------- */
 var hemi=new T.HemisphereLight(0xbcdcff,0x4a4030,1.15); scene.add(hemi);
-var sun=new T.DirectionalLight(0xfff2d8,2.3);
+var sun=new T.DirectionalLight(0xfff2d8,2.6);
 sun.position.set(90,140,60); sun.castShadow=true;
 sun.shadow.mapSize.set(1024,1024);
 var sc=sun.shadow.camera; sc.left=-32; sc.right=32; sc.top=32; sc.bottom=-32; sc.near=1; sc.far=420;
@@ -383,7 +383,7 @@ var PTS=(function(){
   grd.addColorStop(0,'rgba(255,255,255,1)'); grd.addColorStop(0.35,'rgba(255,210,120,0.85)'); grd.addColorStop(1,'rgba(255,120,20,0)');
   x.fillStyle=grd; x.fillRect(0,0,64,64);
   var tex=new T.CanvasTexture(c);
-  var mat=new T.PointsMaterial({size:0.55,map:tex,vertexColors:true,transparent:true,depthWrite:false,blending:T.AdditiveBlending,sizeAttenuation:true});
+  var mat=new T.PointsMaterial({size:0.40,map:tex,vertexColors:true,transparent:true,depthWrite:false,blending:T.AdditiveBlending,sizeAttenuation:true});
   var mesh=new T.Points(geo,mat); mesh.frustumCulled=false; scene.add(mesh);
   var vel=new Float32Array(MAX*3), life=new Float32Array(MAX), cur=0;
   for(var i=0;i<MAX;i++){pos[i*3+1]=-999;}
@@ -456,9 +456,9 @@ function physics(dt){
   var maxV=MAXV*(boosting?1.22:1);
   var accel=ACCEL*(1-clamp(car.vLong/maxV,0,1));
   if(accel<0) accel=0;
-  var force=accel*(car.drift?0.62:1)+(boosting?18:0);
+  var force=accel*(car.drift?0.78:1)+(boosting?18:0);
   car.vLong+=force*dt;
-  car.vLong-=car.vLong*(0.24+(car.offTrack?0.45:0)+(car.drift?0.34:0))*dt;
+  car.vLong-=car.vLong*(0.24+(car.offTrack?0.45:0)+(car.drift?0.15:0))*dt;
   if(car.vLong>maxV) car.vLong=damp(car.vLong,maxV,4,dt);
 
   var grip=car.drift?2.4:(car.offTrack?9.5:11.5);
