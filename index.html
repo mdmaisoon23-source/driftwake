@@ -53,6 +53,8 @@ canvas{display:block;position:absolute;inset:0;width:100%;height:100%;}
 #rotate{position:absolute;inset:0;display:none;align-items:center;justify-content:center;flex-direction:column;background:#05080e;z-index:50;font-size:14px;color:#9db6cf;text-align:center;padding:24px;letter-spacing:.05em;}
 #rotate .ic{font-size:40px;margin-bottom:14px;}
 @media (orientation:portrait){#rotate{display:flex;}}
+#hint{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + 60px);max-width:80%;text-align:center;font-size:11px;line-height:1.5;letter-spacing:.03em;color:#cfe2f4;background:rgba(8,14,24,.72);border:1px solid rgba(120,200,255,.24);border-radius:10px;padding:7px 12px;opacity:0;transition:opacity .35s;pointer-events:none;}
+#hint.show{opacity:1;}
 #toast{position:absolute;left:50%;top:34%;transform:translate(-50%,-50%);font-size:30px;font-weight:900;letter-spacing:.1em;color:#fff;text-shadow:0 0 24px rgba(80,200,255,.8);opacity:0;transition:opacity .25s;pointer-events:none;}
 #toast.show{opacity:1;}
 </style>
@@ -69,6 +71,7 @@ canvas{display:block;position:absolute;inset:0;width:100%;height:100%;}
       <div id="subRows"><div>BEST <b id="bestVal">--:--.--</b></div><div>LAST <b id="lastVal">--:--.--</b></div></div>
     </div>
     <div id="topRight">
+      <button class="tiny" id="btnFull">FULLSCREEN</button>
       <button class="tiny" id="btnCam">CAM</button>
       <button class="tiny" id="btnSound">SOUND ON</button>
       <button class="tiny" id="btnReset">RESET</button>
@@ -87,6 +90,7 @@ canvas{display:block;position:absolute;inset:0;width:100%;height:100%;}
       <div class="btn drift" id="btnDrift">DRIFT</div>
     </div>
     <div id="toast"></div>
+    <div id="hint"></div>
   </div>
   <div id="overlay">
     <div id="title">DRIFTWAKE</div>
@@ -95,7 +99,8 @@ canvas{display:block;position:absolute;inset:0;width:100%;height:100%;}
     <div id="help">
       Hold <b>DRIFT</b> as you turn in to slide, then steer through it.<br>
       Sliding fills <b>NITRO</b>. Hold <b>NITRO</b> on a straight.<br>
-      <b>CAM</b> changes view &middot; <b>RESET</b> puts you back on the line.
+      <b>CAM</b> changes view &middot; <b>RESET</b> puts you back on the line.<br>
+      Screen not filling the phone? Tap <b>FULLSCREEN</b> top right, or open this link in Chrome.
     </div>
     <div id="bestLine"></div>
   </div>
@@ -381,9 +386,9 @@ var NEON_COLORS=[0xff2d95,0x18e0ff,0xffd23f,0x8a5bff,0x35ff9e,0xff6b2c];
     for(var sd=-1;sd<=1;sd+=2){
       if(Math.random()<0.16) continue;
       var r=rightOf(i);
-      var off=(24+Math.random()*30)*sd;
+      var off=(31+Math.random()*34)*sd;
       var bx=P[i].x+r.x*off, bz=P[i].z+r.z*off;
-      if(!clearOfTrack(bx,bz,20)) continue;
+      if(!clearOfTrack(bx,bz,26)) continue;
       var fam=(Math.random()*3)|0;
       var tall=Math.random()<band*0.45;
       var hgt=tall?(24+Math.random()*36):(6+Math.random()*16);
@@ -982,6 +987,54 @@ $('btnSound').addEventListener('click',function(e){
   e.preventDefault(); AU.on=!AU.on; $('btnSound').textContent=AU.on?'SOUND ON':'SOUND OFF';
 });
 
+
+/* ---------------- fullscreen control ---------------- */
+var elHint=$('hint'), elFull=$('btnFull');
+var hintTimer=null;
+function fsEl(){
+  return document.fullscreenElement||document.webkitFullscreenElement||document.mozFullScreenElement||document.msFullscreenElement||null;
+}
+function fsLabel(){
+  if(elFull) elFull.textContent=fsEl()?'EXIT FULL':'FULLSCREEN';
+}
+function showHint(msg){
+  if(!elHint) return;
+  elHint.textContent=msg||'This browser will not allow fullscreen. Open the link in Chrome for the full screen.';
+  elHint.classList.add('show');
+  if(hintTimer) clearTimeout(hintTimer);
+  hintTimer=setTimeout(function(){ elHint.classList.remove('show'); }, 9000);
+}
+function enterFS(){
+  var el=document.documentElement;
+  var fn=el.requestFullscreen||el.webkitRequestFullscreen||el.webkitRequestFullScreen||el.mozRequestFullScreen||el.msRequestFullscreen;
+  if(!fn){ showHint(); fsLabel(); return; }
+  var p=null;
+  try{ p=fn.call(el,{navigationUI:'hide'}); }catch(e){ p=null; }
+  if(p&&p.then){
+    p.then(function(){ setTimeout(function(){ fit(); fsLabel(); },200); })
+     .catch(function(){ showHint(); fsLabel(); });
+  } else {
+    setTimeout(function(){ fit(); fsLabel(); if(!fsEl()) showHint(); },400);
+  }
+  try{ if(screen.orientation&&screen.orientation.lock){ var q=screen.orientation.lock('landscape'); if(q&&q.catch) q.catch(function(){}); } }catch(e){}
+}
+function exitFS(){
+  var fn=document.exitFullscreen||document.webkitExitFullscreen||document.mozCancelFullScreen||document.msExitFullscreen;
+  if(!fn) return;
+  try{ var p=fn.call(document); if(p&&p.catch) p.catch(function(){}); }catch(e){}
+  setTimeout(function(){ fit(); fsLabel(); },200);
+}
+if(elFull){
+  elFull.addEventListener('click',function(e){
+    e.preventDefault();
+    if(fsEl()) exitFS(); else enterFS();
+  });
+}
+['fullscreenchange','webkitfullscreenchange','mozfullscreenchange','MSFullscreenChange'].forEach(function(ev){
+  document.addEventListener(ev,function(){ setTimeout(function(){ fit(); fsLabel(); },80); });
+});
+fsLabel();
+
 /* ---------------- start / loop ---------------- */
 function goFullscreen(){
   try{
@@ -994,7 +1047,7 @@ function goFullscreen(){
 function startGame(){
   if(st.started) return;
   st.started=true;
-  goFullscreen();
+  enterFS();
   initAudio();
   if(AU.ctx&&AU.ctx.state==='suspended'){ try{AU.ctx.resume();}catch(e){} }
   elOverlay.classList.add('hide');
