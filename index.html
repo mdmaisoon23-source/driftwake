@@ -11,8 +11,8 @@
 *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;}
 html{width:100%;height:100%;overflow:hidden;background:#07090f;}
 body{position:fixed;left:0;top:0;width:100%;height:100%;overflow:hidden;background:#07090f;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#eaf2ff;}
-#app{position:fixed;left:0;top:0;width:100vw;height:100vh;height:100dvh;overflow:hidden;background:#07090f;}
-canvas{display:block;position:absolute;inset:0;width:100%;height:100%;}
+#app{position:fixed;left:0;top:0;right:0;bottom:0;overflow:hidden;background:#07090f;}
+canvas{display:block;position:absolute;left:0;top:0;width:100%;height:100%;}
 #fx{pointer-events:none;}
 #hud{position:absolute;inset:0;pointer-events:none;}
 .panel{background:rgba(8,14,24,.42);border:1px solid rgba(120,200,255,.22);border-radius:12px;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);}
@@ -50,9 +50,8 @@ canvas{display:block;position:absolute;inset:0;width:100%;height:100%;}
 #help{margin-top:20px;font-size:11.5px;line-height:1.85;color:#9db6cf;letter-spacing:.03em;max-width:420px;}
 #help b{color:#dff1ff;}
 #bestLine{margin-top:12px;font-size:12px;color:#ffd479;letter-spacing:.08em;font-weight:700;}
-#rotate{position:absolute;inset:0;display:none;align-items:center;justify-content:center;flex-direction:column;background:#05080e;z-index:50;font-size:14px;color:#9db6cf;text-align:center;padding:24px;letter-spacing:.05em;}
-#rotate .ic{font-size:40px;margin-bottom:14px;}
-@media (orientation:portrait){#rotate{display:flex;}}
+#rotateHint{position:absolute;left:50%;transform:translateX(-50%);top:calc(env(safe-area-inset-top) + 78px);display:none;font-size:10.5px;letter-spacing:.06em;color:#cfe2f4;background:rgba(8,14,24,.66);border:1px solid rgba(120,200,255,.22);border-radius:999px;padding:5px 12px;pointer-events:none;white-space:nowrap;}
+@media (orientation:portrait){#rotateHint{display:block;}}
 #hint{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + 60px);max-width:80%;text-align:center;font-size:11px;line-height:1.5;letter-spacing:.03em;color:#cfe2f4;background:rgba(8,14,24,.72);border:1px solid rgba(120,200,255,.24);border-radius:10px;padding:7px 12px;opacity:0;transition:opacity .35s;pointer-events:none;}
 #hint.show{opacity:1;}
 #toast{position:absolute;left:50%;top:34%;transform:translate(-50%,-50%);font-size:30px;font-weight:900;letter-spacing:.1em;color:#fff;text-shadow:0 0 24px rgba(80,200,255,.8);opacity:0;transition:opacity .25s;pointer-events:none;}
@@ -104,7 +103,7 @@ canvas{display:block;position:absolute;inset:0;width:100%;height:100%;}
     </div>
     <div id="bestLine"></div>
   </div>
-  <div id="rotate"><div class="ic">&#128241;</div>Turn your phone sideways to play.</div>
+  <div id="rotateHint">Turn sideways for a wider view</div>
 </div>
 <script>console.warn('Scripts "build/three.js" and "build/three.min.js" are deprecated with r150+, and will be removed with r160. Please use ES Modules or alternatives: https://threejs.org/docs/index.html#manual/en/introduction/Installation'),
 /**
@@ -829,7 +828,7 @@ function updateCamera(dt){
   var roll=-clamp(car.vLat*0.012,-0.05,0.05);
   camera.up.set(Math.sin(roll),Math.cos(roll),0);
   camera.lookAt(camLook);
-  var targetFov=fovBase+(boosting?7:0);
+  var targetFov=(fovBase+(boosting?7:0))*fovScale;
   camera.fov=damp(camera.fov,targetFov,5,dt);
   camera.updateProjectionMatrix();
   sky.position.copy(camera.position);
@@ -1058,26 +1057,31 @@ function startGame(){
 elOverlay.addEventListener('click',startGame);
 elOverlay.addEventListener('touchstart',function(e){ e.preventDefault(); startGame(); },{passive:false});
 
-var lastW=0,lastH=0;
+var lastW=0,lastH=0,fovScale=1;
 function fit(){
-  var vv=window.visualViewport;
-  var w=Math.round((vv&&vv.width)||window.innerWidth||document.documentElement.clientWidth||360);
-  var h=Math.round((vv&&vv.height)||window.innerHeight||document.documentElement.clientHeight||640);
+  var r=glc.getBoundingClientRect();
+  var w=Math.round(r.width||window.innerWidth||document.documentElement.clientWidth||360);
+  var h=Math.round(r.height||window.innerHeight||document.documentElement.clientHeight||640);
   if(w<2||h<2) return;
-  if(w===lastW&&h===lastH) return;
+  var aspect=w/h;
+  var vfov=64;
+  if(aspect<1.45){
+    var targetH=60*Math.PI/180;
+    var need=2*Math.atan(Math.tan(targetH/2)/aspect)*180/Math.PI;
+    vfov=Math.max(64,Math.min(need,96));
+  }
+  fovScale=vfov/64;
+  var changed=(w!==lastW||h!==lastH);
   lastW=w; lastH=h;
-  var app=$('app');
-  app.style.width=w+'px'; app.style.height=h+'px';
-  app.style.left='0px'; app.style.top='0px';
-  glc.style.width=w+'px'; glc.style.height=h+'px';
-  fxc.style.width=w+'px'; fxc.style.height=h+'px';
   renderer.setSize(w,h,false);
-  camera.aspect=w/h; camera.updateProjectionMatrix();
+  camera.aspect=aspect;
+  camera.fov=vfov;
+  camera.updateProjectionMatrix();
   var dpr=Math.min(window.devicePixelRatio||1,2);
   fxc.width=Math.round(w*dpr); fxc.height=Math.round(h*dpr);
   fx.setTransform(dpr,0,0,dpr,0,0);
   if(ROADMAT) ROADMAT.uniforms.uRes.value.set(w,h);
-  if(reflRT) initRefl();
+  if(reflRT&&changed) initRefl();
 }
 window.addEventListener('resize',fit);
 window.addEventListener('orientationchange',function(){ setTimeout(fit,60); setTimeout(fit,400); });
