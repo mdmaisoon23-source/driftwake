@@ -17,6 +17,7 @@ canvas{display:block;position:absolute;inset:0;width:100%;height:100%;}
 .panel{background:rgba(8,14,24,.42);border:1px solid rgba(120,200,255,.22);border-radius:12px;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);}
 #lapBox{position:absolute;left:max(14px,env(safe-area-inset-left));top:max(12px,env(safe-area-inset-top));padding:8px 12px 9px;min-width:132px;}
 #lapNum{font-size:13px;letter-spacing:.16em;color:#7fd7ff;font-weight:700;}
+#posRow{font-size:11px;letter-spacing:.14em;color:#ffd479;font-weight:700;margin:2px 0 1px;}
 #timeRow{font-size:26px;font-weight:800;font-variant-numeric:tabular-nums;letter-spacing:.01em;line-height:1.05;margin-top:1px;}
 #subRows{margin-top:3px;font-size:11px;letter-spacing:.06em;color:#9fb4cc;font-variant-numeric:tabular-nums;line-height:1.45;}
 #subRows b{color:#dfeaf7;font-weight:600;}
@@ -62,6 +63,7 @@ canvas{display:block;position:absolute;inset:0;width:100%;height:100%;}
   <div id="hud">
     <div id="lapBox" class="panel">
       <div id="lapNum">LAP 1</div>
+      <div id="posRow">POS <b id="posVal">4/4</b></div>
       <div id="timeRow">0:00.00</div>
       <div id="subRows"><div>BEST <b id="bestVal">--:--.--</b></div><div>LAST <b id="lastVal">--:--.--</b></div></div>
     </div>
@@ -518,6 +520,59 @@ var CAR={};
   CAR.group=g;
 })();
 
+
+/* ---------------- opponents ---------------- */
+var AI=[];
+(function(){
+  var cols=[0x1f6fe0,0x9b2fe0,0x18c9a0];
+  for(var i=0;i<3;i++){
+    var g=new T.Group();
+    var paint=new T.MeshStandardMaterial({color:cols[i],metalness:0.6,roughness:0.3,emissive:0x050510,emissiveIntensity:1});
+    var dark=new T.MeshStandardMaterial({color:0x10131a,metalness:0.4,roughness:0.6});
+    var body=new T.Mesh(new T.BoxGeometry(1.86,0.5,4.2),paint); body.position.y=0.66; g.add(body);
+    var cab=new T.Mesh(new T.BoxGeometry(1.5,0.5,1.8),dark); cab.position.set(0,1.1,-0.25); g.add(cab);
+    var tl=new T.MeshBasicMaterial({color:0xff2a10});
+    [0.54,-0.54].forEach(function(x){
+      var m=new T.Mesh(new T.BoxGeometry(0.5,0.13,0.08),tl); m.position.set(x,0.82,-2.12); g.add(m);
+    });
+    var hs=new T.SpriteMaterial({map:GLOWTEX,color:0xfff0c0,transparent:true,opacity:0.6,blending:T.AdditiveBlending,depthWrite:false});
+    [0.55,-0.55].forEach(function(x){
+      var sp=new T.Sprite(hs); sp.position.set(x,0.78,2.15); sp.scale.set(1.4,1.4,1); g.add(sp);
+    });
+    scene.add(g);
+    AI.push({g:g,s:24+i*30,speed:34,lane:(i-1)*3.4,wob:i*2.1,base:41+i*2.5});
+  }
+})();
+function updateAI(dt){
+  for(var i=0;i<AI.length;i++){
+    var a=AI[i];
+    var sm=a.s%TOTAL;
+    var f=sm/TOTAL*N, idx=Math.floor(f)%N, fr=f-Math.floor(f);
+    var j=(idx+20)%N;
+    var dot=TAN[idx].x*TAN[j].x+TAN[idx].z*TAN[j].z;
+    var curv=Math.acos(clamp(dot,-1,1));
+    var target=a.base*(1-clamp(curv*1.9,0,0.45));
+    a.speed+=(target-a.speed)*Math.min(1,dt*1.3);
+    a.s+=a.speed*dt;
+    sm=a.s%TOTAL; f=sm/TOTAL*N; idx=Math.floor(f)%N; fr=f-Math.floor(f);
+    var nx=(idx+1)%N;
+    var px=P[idx].x+(P[nx].x-P[idx].x)*fr, pz=P[idx].z+(P[nx].z-P[idx].z)*fr;
+    var r=rightOf(idx);
+    var lane=a.lane+Math.sin(a.s*0.035+a.wob)*1.5;
+    a.g.position.set(px+r.x*lane,0.02,pz+r.z*lane);
+    var t=TAN[idx];
+    a.g.rotation.y=-Math.atan2(-t.x,t.z);
+  }
+}
+function playerProgress(){
+  return (st.lap-1)*TOTAL+CUM[car.idx];
+}
+function playerPosition(){
+  var pp=playerProgress(), pos=1;
+  for(var i=0;i<AI.length;i++){ if(AI[i].s>pp+3) pos++; }
+  return pos;
+}
+
 /* ---------------- particles (sparks / dust) ---------------- */
 var PTS=(function(){
   var MAX=220;
@@ -586,6 +641,7 @@ function resetCar(){
   car.vLong=0; car.vLat=0; car.steer=0; car.drift=false; car.nitro=100;
   car.idx=i; car.prevIdx=i; car.off=0; car.offTrack=false; car.wallHit=0; car.driftAmt=0;
   st.lap=1; st.lapStart=performance.now(); st.last=null; st.shake=0;
+  for(var ai2=0;ai2<AI.length;ai2++){ AI[ai2].s=24+ai2*30; AI[ai2].speed=34; }
   camera.position.set(p.x,6,p.z-14);
 }
 
@@ -777,7 +833,7 @@ function drawFx(){
 }
 
 /* ---------------- hud ---------------- */
-var elLap=$('lapNum'), elTime=$('timeRow'), elBest=$('bestVal'), elLast=$('lastVal'),
+var elPos=$('posVal'), elLap=$('lapNum'), elTime=$('timeRow'), elBest=$('bestVal'), elLast=$('lastVal'),
     elSpd=$('spd'), elNitro=$('nitroFill'), elToast=$('toast'), elOverlay=$('overlay'), elBestLine=$('bestLine');
 var toastT=0;
 function showToast(txt){ if(!elToast) return; elToast.textContent=txt; elToast.classList.add('show'); toastT=1.1; }
@@ -786,13 +842,15 @@ function fmt(t){
   var m=Math.floor(t/60), s=t-m*60;
   return m+':'+(s<10?'0':'')+s.toFixed(2);
 }
-var hudCache={lap:'',time:'',spd:'',best:'',last:''};
+var hudCache={lap:'',time:'',spd:'',best:'',last:'',pos:''};
 function updateHud(){
   var t=st.running?(performance.now()-st.lapStart)/1000:0;
   var lapS='LAP '+st.lap, timeS=fmt(t), spdS=String(Math.round(car.vLong*3.6));
   var bestS=fmt(st.best), lastS=fmt(st.last);
   if(lapS!==hudCache.lap){ elLap.textContent=lapS; hudCache.lap=lapS; }
   if(timeS!==hudCache.time){ elTime.textContent=timeS; hudCache.time=timeS; }
+  var posS=playerPosition()+'/'+(AI.length+1);
+  if(posS!==hudCache.pos){ elPos.textContent=posS; hudCache.pos=posS; }
   if(spdS!==hudCache.spd){ elSpd.textContent=spdS; hudCache.spd=spdS; }
   if(bestS!==hudCache.best){ elBest.textContent=bestS; hudCache.best=bestS; }
   if(lastS!==hudCache.last){ elLast.textContent=lastS; hudCache.last=lastS; }
@@ -928,6 +986,7 @@ function frame(now){
     if(steps===8) accum=0;
   }
   syncCar(dt);
+  if(st.running) updateAI(dt);
   PTS.update(dt);
   updateCamera(dt);
   frameNo++;
