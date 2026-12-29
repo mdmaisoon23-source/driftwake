@@ -9,8 +9,9 @@
 <title>Driftwake</title>
 <style>
 *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;}
-html,body{width:100%;height:100%;overflow:hidden;background:#07090f;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#eaf2ff;}
-#app{position:fixed;inset:0;overflow:hidden;background:#07090f;}
+html{width:100%;height:100%;overflow:hidden;background:#07090f;}
+body{position:fixed;left:0;top:0;width:100%;height:100%;overflow:hidden;background:#07090f;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#eaf2ff;}
+#app{position:fixed;left:0;top:0;width:100vw;height:100vh;height:100dvh;overflow:hidden;background:#07090f;}
 canvas{display:block;position:absolute;inset:0;width:100%;height:100%;}
 #fx{pointer-events:none;}
 #hud{position:absolute;inset:0;pointer-events:none;}
@@ -345,19 +346,23 @@ var GLOWTEX=(function(){
   x.fillStyle=g; x.fillRect(0,0,64,64);
   return new T.CanvasTexture(c);
 })();
-var WINTEX=(function(){
-  var S=128, c=document.createElement('canvas'); c.width=c.height=S;
+function makeWinTex(kind){
+  var S=128,c=document.createElement('canvas'); c.width=c.height=S;
   var x=c.getContext('2d');
   x.fillStyle='#07080f'; x.fillRect(0,0,S,S);
-  for(var r=0;r<8;r++)for(var q=0;q<8;q++){
-    if(Math.random()<0.42){
-      var warm=Math.random()<0.5;
-      x.fillStyle=warm?('rgba(255,206,140,'+(0.5+Math.random()*0.5).toFixed(2)+')'):('rgba(140,220,255,'+(0.4+Math.random()*0.5).toFixed(2)+')');
-      x.fillRect(q*16+3,r*16+4,10,7);
-    }
+  function col(){ return Math.random()<0.5 ? 'rgba(255,206,140,'+(0.45+Math.random()*0.5).toFixed(2)+')' : 'rgba(140,220,255,'+(0.35+Math.random()*0.5).toFixed(2)+')'; }
+  var r,q;
+  if(kind===0){
+    for(r=0;r<8;r++)for(q=0;q<8;q++){ if(Math.random()<0.42){ x.fillStyle=col(); x.fillRect(q*16+3,r*16+4,10,7); } }
+  } else if(kind===1){
+    for(r=0;r<11;r++){ if(Math.random()<0.62){ x.fillStyle=col(); x.fillRect(2,r*11+3,124,5); } }
+    for(q=0;q<7;q++){ x.fillStyle='#07080f'; x.fillRect(q*19,0,3,128); }
+  } else {
+    for(q=0;q<6;q++){ if(Math.random()<0.75){ var cc=col();
+      for(r=0;r<9;r++){ if(Math.random()<0.8){ x.fillStyle=cc; x.fillRect(q*21+4,r*14+3,9,8); } } } }
   }
   var t=new T.CanvasTexture(c); t.wrapS=t.wrapT=T.RepeatWrapping; t.repeat.set(2,2); return t;
-})();
+}
 var NEON_COLORS=[0xff2d95,0x18e0ff,0xffd23f,0x8a5bff,0x35ff9e,0xff6b2c];
 
 (function(){
@@ -367,36 +372,76 @@ var NEON_COLORS=[0xff2d95,0x18e0ff,0xffd23f,0x8a5bff,0x35ff9e,0xff6b2c];
   }
   var mtx=new T.Matrix4(), qq=new T.Quaternion(), eul=new T.Euler(), pv=new T.Vector3(), sv=new T.Vector3();
 
-  /* buildings */
-  var bpos=[],bcol=[],bscale=[],brot=[];
-  var pal=[0x2a2340,0x332a4d,0x1f2b46,0x3a2a3f,0x243a4a,0x2e2145];
-  for(var i=0;i<N;i+=9){
+  /* buildings: three window families, tiers and spires */
+  var famPos=[[],[],[]], famScl=[[],[],[]], famRot=[[],[],[]], famCol=[[],[],[]];
+  var capPos=[],capScl=[],capRot=[], spirePos=[],spireScl=[];
+  var pal=[0x2a2340,0x332a4d,0x1f2b46,0x3a2a3f,0x243a4a,0x2e2145,0x3a2540,0x1d3350];
+  for(var i=0;i<N;i+=7){
+    var band=0.55+0.45*Math.sin(i*0.019+1.3);
     for(var sd=-1;sd<=1;sd+=2){
-      if(Math.random()<0.20) continue;
+      if(Math.random()<0.16) continue;
       var r=rightOf(i);
-      var off=(25+Math.random()*28)*sd;
+      var off=(24+Math.random()*30)*sd;
       var bx=P[i].x+r.x*off, bz=P[i].z+r.z*off;
-      if(!clearOfTrack(bx,bz,21)) continue;
-      var hgt=9+Math.random()*30, wid=9+Math.random()*13, dep=9+Math.random()*13;
-      bpos.push(bx,hgt/2-0.1,bz); bscale.push(wid,hgt,dep);
-      brot.push(Math.atan2(TAN[i].x,TAN[i].z)+(Math.random()-0.5)*0.25);
-      bcol.push(pal[(Math.random()*pal.length)|0]);
-      if(Math.random()<0.40){
+      if(!clearOfTrack(bx,bz,20)) continue;
+      var fam=(Math.random()*3)|0;
+      var tall=Math.random()<band*0.45;
+      var hgt=tall?(24+Math.random()*36):(6+Math.random()*16);
+      var wid=7+Math.random()*13, dep=7+Math.random()*13;
+      var rot=Math.atan2(TAN[i].x,TAN[i].z)+(Math.random()-0.5)*0.35;
+      famPos[fam].push(bx,hgt/2-0.1,bz); famScl[fam].push(wid,hgt,dep); famRot[fam].push(rot);
+      famCol[fam].push(pal[(Math.random()*pal.length)|0]);
+      if(hgt>18&&Math.random()<0.6){
+        var th=hgt*(0.12+Math.random()*0.16), tw=wid*(0.45+Math.random()*0.3), td=dep*(0.45+Math.random()*0.3);
+        capPos.push(bx,hgt-0.15+th/2,bz); capScl.push(tw,th,td); capRot.push(rot);
+      }
+      if(hgt>26&&Math.random()<0.34){
+        var sh=4+Math.random()*10;
+        spirePos.push(bx,hgt+sh/2-0.2,bz); spireScl.push(Math.min(wid,dep)*0.16,sh,Math.min(wid,dep)*0.16);
+        GLOW.push({x:bx,y:hgt+sh,z:bz,c:new T.Color(0xff3b3b),s:1});
+      }
+      if(Math.random()<0.42){
         GLOW.push({x:bx,y:hgt*(0.3+Math.random()*0.55),z:bz,c:new T.Color(NEON_COLORS[(Math.random()*NEON_COLORS.length)|0]),s:1});
       }
     }
   }
-  var bm=new T.MeshStandardMaterial({map:WINTEX,emissive:0xffffff,emissiveMap:WINTEX,emissiveIntensity:1.05,roughness:0.9,metalness:0.05});
-  var bmesh=new T.InstancedMesh(new T.BoxGeometry(1,1,1),bm,bpos.length/3);
-  for(var i2=0;i2<bpos.length/3;i2++){
-    pv.set(bpos[i2*3],bpos[i2*3+1],bpos[i2*3+2]);
-    sv.set(bscale[i2*3],bscale[i2*3+1],bscale[i2*3+2]);
-    eul.set(0,brot[i2],0); qq.setFromEuler(eul);
-    mtx.compose(pv,qq,sv); bmesh.setMatrixAt(i2,mtx);
-    bmesh.setColorAt(i2,new T.Color(bcol[i2]));
+  var famTex=[makeWinTex(0),makeWinTex(1),makeWinTex(2)];
+  for(var f=0;f<3;f++){
+    var n3=famPos[f].length/3;
+    if(!n3) continue;
+    var bm=new T.MeshStandardMaterial({map:famTex[f],emissive:0xffffff,emissiveMap:famTex[f],emissiveIntensity:1.05,roughness:0.9,metalness:0.05});
+    var im=new T.InstancedMesh(new T.BoxGeometry(1,1,1),bm,n3);
+    for(var k=0;k<n3;k++){
+      pv.set(famPos[f][k*3],famPos[f][k*3+1],famPos[f][k*3+2]);
+      sv.set(famScl[f][k*3],famScl[f][k*3+1],famScl[f][k*3+2]);
+      eul.set(0,famRot[f][k],0); qq.setFromEuler(eul);
+      mtx.compose(pv,qq,sv); im.setMatrixAt(k,mtx);
+      im.setColorAt(k,new T.Color(famCol[f][k]));
+    }
+    if(im.instanceColor) im.instanceColor.needsUpdate=true;
+    scene.add(im);
   }
-  if(bmesh.instanceColor) bmesh.instanceColor.needsUpdate=true;
-  scene.add(bmesh);
+  if(capPos.length){
+    var cn=capPos.length/3;
+    var cap=new T.InstancedMesh(new T.BoxGeometry(1,1,1),new T.MeshStandardMaterial({color:0x191527,roughness:0.85,metalness:0.15}),cn);
+    for(var k2=0;k2<cn;k2++){
+      pv.set(capPos[k2*3],capPos[k2*3+1],capPos[k2*3+2]);
+      sv.set(capScl[k2*3],capScl[k2*3+1],capScl[k2*3+2]);
+      eul.set(0,capRot[k2],0); qq.setFromEuler(eul);
+      mtx.compose(pv,qq,sv); cap.setMatrixAt(k2,mtx);
+    }
+    scene.add(cap);
+  }
+  if(spirePos.length){
+    var sn=spirePos.length/3;
+    var spires=new T.InstancedMesh(new T.ConeGeometry(1,1,6),new T.MeshStandardMaterial({color:0x141020,roughness:0.7,metalness:0.3}),sn);
+    for(var k3=0;k3<sn;k3++){
+      pv.set(spirePos[k3*3],spirePos[k3*3+1],spirePos[k3*3+2]);
+      sv.set(spireScl[k3*3],spireScl[k3*3+1],spireScl[k3*3+2]);
+      qq.identity(); mtx.compose(pv,qq,sv); spires.setMatrixAt(k3,mtx);
+    }
+    scene.add(spires);
+  }
 
   /* neon signs along the barriers */
   var spos=[],scol=[],sscale=[],srot=[];
@@ -960,17 +1005,35 @@ function startGame(){
 elOverlay.addEventListener('click',startGame);
 elOverlay.addEventListener('touchstart',function(e){ e.preventDefault(); startGame(); },{passive:false});
 
-function resize(){
-  var w=window.innerWidth||1, h=window.innerHeight||1;
+var lastW=0,lastH=0;
+function fit(){
+  var vv=window.visualViewport;
+  var w=Math.round((vv&&vv.width)||window.innerWidth||document.documentElement.clientWidth||360);
+  var h=Math.round((vv&&vv.height)||window.innerHeight||document.documentElement.clientHeight||640);
+  if(w<2||h<2) return;
+  if(w===lastW&&h===lastH) return;
+  lastW=w; lastH=h;
+  var app=$('app');
+  app.style.width=w+'px'; app.style.height=h+'px';
+  app.style.left='0px'; app.style.top='0px';
+  glc.style.width=w+'px'; glc.style.height=h+'px';
+  fxc.style.width=w+'px'; fxc.style.height=h+'px';
   renderer.setSize(w,h,false);
   camera.aspect=w/h; camera.updateProjectionMatrix();
   var dpr=Math.min(window.devicePixelRatio||1,2);
   fxc.width=Math.round(w*dpr); fxc.height=Math.round(h*dpr);
   fx.setTransform(dpr,0,0,dpr,0,0);
   if(ROADMAT) ROADMAT.uniforms.uRes.value.set(w,h);
+  if(reflRT) initRefl();
 }
-window.addEventListener('resize',resize);
-window.addEventListener('orientationchange',function(){ setTimeout(resize,250); });
+window.addEventListener('resize',fit);
+window.addEventListener('orientationchange',function(){ setTimeout(fit,60); setTimeout(fit,400); });
+if(window.visualViewport){
+  window.visualViewport.addEventListener('resize',fit);
+  window.visualViewport.addEventListener('scroll',fit);
+}
+setInterval(fit,700);
+document.addEventListener('DOMContentLoaded',fit);
 document.addEventListener('visibilitychange',function(){
   last=performance.now();
 });
@@ -992,7 +1055,7 @@ function frame(now){
   frameNo++;
   if(ROADMAT){
     ROADMAT.uniforms.uTime.value=now*0.001;
-    ROADMAT.uniforms.uRes.value.set(window.innerWidth||800,window.innerHeight||400);
+
   }
   if(reflRT&&ROADMAT&&(frameNo&1)===0){
     for(var wi=0;wi<WET.length;wi++) WET[wi].visible=false;
@@ -1014,7 +1077,7 @@ function frame(now){
 }
 
 /* ---------------- boot ---------------- */
-resize();
+fit();
 initRefl();
 resetCar();
 camPos.set(car.x-Math.sin(car.h)*0+0, 3, car.z-8);
